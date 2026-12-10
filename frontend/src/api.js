@@ -1,0 +1,5 @@
+import axios from 'axios';
+export const api=axios.create({baseURL:import.meta.env.VITE_API_BASE_URL||'http://localhost:8080/api'});
+api.interceptors.request.use(c=>{const token=localStorage.getItem('accessToken');if(token)c.headers.Authorization=`Bearer ${token}`;return c;});
+let refreshing;
+api.interceptors.response.use(r=>r,async error=>{const original=error.config;if(error.response?.status!==401||original?._retried||original?.url?.includes('/auth/'))return Promise.reject(error);const refresh=localStorage.getItem('refreshToken');if(!refresh)return Promise.reject(error);try{refreshing??=api.post('/auth/refresh',{refreshToken:refresh}).finally(()=>{refreshing=undefined});const result=await refreshing;localStorage.setItem('accessToken',result.data.accessToken);localStorage.setItem('refreshToken',result.data.refreshToken);original._retried=true;original.headers.Authorization=`Bearer ${result.data.accessToken}`;return api(original)}catch(e){localStorage.removeItem('accessToken');localStorage.removeItem('refreshToken');return Promise.reject(e)}});
